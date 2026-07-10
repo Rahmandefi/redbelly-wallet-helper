@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redbelly Wallet Helper</title>
+<meta name="description" content="One-click tool to add the Redbelly Network to your wallet and display any Redbelly token with its logo, using standard wallet APIs.">
+<style>
+  :root {
+    --bg: #0e1013;
+    --panel: #16191f;
+    --panel-2: #1c2028;
+    --border: #2a2f3a;
+    --text: #e8eaf0;
+    --muted: #9aa1b0;
+    --red: #e0483e;
+    --red-dark: #b8362d;
+    --green: #3ecf8e;
+    --amber: #e8b93e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+  header { text-align: center; margin-bottom: 40px; }
+  header h1 { font-size: 1.9rem; letter-spacing: -0.5px; }
+  header h1 span { color: var(--red); }
+  header p { color: var(--muted); margin-top: 8px; font-size: 1rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+  .card h2 { font-size: 1.15rem; margin-bottom: 6px; }
+  .card > p.sub { color: var(--muted); font-size: 0.92rem; margin-bottom: 18px; }
+  .btn {
+    display: inline-block;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: var(--red-dark); }
+  .btn.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .btn.secondary:hover { border-color: var(--muted); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin: 14px 0 6px; }
+  input[type="text"], select {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 11px 14px;
+    font-size: 0.95rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  input[type="text"]:focus, select:focus { outline: none; border-color: var(--red); }
+  .status { margin-top: 14px; font-size: 0.9rem; min-height: 1.4em; }
+  .status.ok { color: var(--green); }
+  .status.err { color: var(--amber); }
+  .token-meta {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 16px;
+  }
+  .token-meta img { width: 40px; height: 40px; border-radius: 50%; background: #000; object-fit: cover; }
+  .token-meta .placeholder {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--border); display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 0.7rem;
+  }
+  .token-meta div.info { font-size: 0.9rem; }
+  .token-meta div.info .sym { font-weight: 700; }
+  .token-meta div.info .dec { color: var(--muted); font-size: 0.82rem; }
+  .how { font-size: 0.92rem; color: var(--muted); }
+  .how strong { color: var(--text); }
+  .how ol { margin: 10px 0 0 20px; }
+  .how li { margin-bottom: 8px; }
+  a { color: var(--red); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
+  code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Redbelly <span>Wallet Helper</span></h1>
+    <p>Add the Redbelly Network to your wallet and display any Redbelly token with its logo, in two clicks.</p>
+  </header>
+
+  <div class="card">
+    <h2>1. Add the Redbelly Network</h2>
+    <p class="sub">Adds the network with the canonical RPC endpoint, chain ID and explorer, so you never have to copy settings by hand.</p>
+    <div class="row">
+      <button class="btn" onclick="addNetwork('mainnet')">Add Redbelly Mainnet</button>
+      <button class="btn secondary" onclick="addNetwork('testnet')">Add Redbelly Testnet</button>
+    </div>
+    <div class="status" id="netStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Add a token with its logo</h2>
+    <p class="sub">Wallets show a placeholder icon for tokens they do not recognise. This form uses the standard <code>wallet_watchAsset</code> API (EIP-747) to register the token in your wallet together with its logo image.</p>
+
+    <label for="tokNet">Network</label>
+    <select id="tokNet">
+      <option value="mainnet">Redbelly Mainnet (chain 151)</option>
+      <option value="testnet">Redbelly Testnet (chain 153)</option>
+    </select>
+
+    <label for="tokAddr">Token contract address</label>
+    <input type="text" id="tokAddr" placeholder="0x..." spellcheck="false" onblur="lookupToken()">
+
+    <label for="tokLogo">Logo image URL (https, square PNG or SVG recommended)</label>
+    <input type="text" id="tokLogo" placeholder="https://example.com/token-logo.png" spellcheck="false" onblur="previewLogo()">
+
+    <div class="token-meta" id="tokMeta">
+      <span id="logoBox" class="placeholder">logo</span>
+      <div class="info">
+        <div class="sym" id="metaSym"></div>
+        <div class="dec" id="metaDec"></div>
+      </div>
+    </div>
+
+    <div style="margin-top: 18px;">
+      <button class="btn" id="addTokBtn" onclick="addToken()" disabled>Add token to wallet</button>
+    </div>
+    <div class="status" id="tokStatus"></div>
+  </div>
+
+  <div class="card how">
+    <h2 style="color: var(--text);">How it works</h2>
+    <ol>
+      <li><strong>Network add</strong> uses <code>wallet_addEthereumChain</code> (EIP-3085) with the canonical Redbelly parameters, verified against the live network.</li>
+      <li><strong>Token add</strong> reads the token's symbol and decimals directly from the chain, then calls <code>wallet_watchAsset</code> (EIP-747) with the logo URL. Supported wallets (MetaMask, Rabby, OKX Wallet and others) store and display the image with the token.</li>
+      <li>This fixes the logo <strong>per wallet, instantly</strong>. To fix it everywhere by default, the token also needs entries in the public registries: explorer token info on Routescan, a CoinGecko or CoinMarketCap listing, and the individual wallet registries. The <a href="https://github.com/Rahmandefi/Redbelly-troubleshooting-wiki" target="_blank" rel="noopener">Redbelly troubleshooting wiki</a> documents the full submission path.</li>
+    </ol>
+  </div>
+
+  <footer>
+    Built by <a href="https://github.com/Rahmandefi" target="_blank" rel="noopener">Rahmandefi</a> for the Redbelly developer community.
+    Companion to the <a href="https://github.com/Rahmandefi/Redbelly-troubleshooting-wiki" target="_blank" rel="noopener">Redbelly troubleshooting wiki</a>. MIT licensed.
+  </footer>
+</div>
+
+<script>
+const NETWORKS = {
+  mainnet: {
+    chainId: "0x97",
+    chainName: "Redbelly Network Mainnet",
+    nativeCurrency: { name: "Redbelly Network Coin", symbol: "RBNT", decimals: 18 },
+    rpcUrls: ["https://governors.mainnet.redbelly.network"],
+    blockExplorerUrls: ["https://redbelly.routescan.io"]
+  },
+  testnet: {
+    chainId: "0x99",
+    chainName: "Redbelly Network Testnet",
+    nativeCurrency: { name: "Redbelly Network Coin", symbol: "RBNT", decimals: 18 },
+    rpcUrls: ["https://governors.testnet.redbelly.network"],
+    blockExplorerUrls: ["https://redbelly.testnet.routescan.io"]
+  }
+};
+
+let tokenInfo = null;
+
+function setStatus(id, msg, cls) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = "status" + (cls ? " " + cls : "");
+}
+
+function requireWallet(statusId) {
+  if (typeof window.ethereum === "undefined") {
+    setStatus(statusId, "No wallet detected. Open this page in a browser with MetaMask, Rabby or OKX Wallet installed, or in your wallet's in-app browser.", "err");
+    return false;
+  }
+  return true;
+}
+
+async function addNetwork(key) {
+  if (!requireWallet("netStatus")) return;
+  const net = NETWORKS[key];
+  try {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [net] });
+    setStatus("netStatus", net.chainName + " added (or already present) and selected.", "ok");
+  } catch (e) {
+    if (e.code === 4001) setStatus("netStatus", "Request cancelled in the wallet.", "err");
+    else setStatus("netStatus", "Wallet error: " + (e.message || e), "err");
+  }
+}
+
+async function rpcCall(net, to, data) {
+  const res = await fetch(NETWORKS[net].rpcUrls[0], {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] })
+  });
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+
+function decodeString(hex) {
+  if (!hex || hex === "0x") return null;
+  const h = hex.slice(2);
+  let bytes;
+  if (h.length === 64) {
+    bytes = h.replace(/(00)+$/, "");           // bytes32-style symbol
+  } else {
+    const len = parseInt(h.slice(64, 128), 16); // ABI string: offset, length, data
+    bytes = h.slice(128, 128 + len * 2);
+  }
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 2) out += String.fromCharCode(parseInt(bytes.substr(i, 2), 16));
+  return out.replace(/[^\x20-\x7E]/g, "");
+}
+
+async function lookupToken() {
+  const addr = document.getElementById("tokAddr").value.trim();
+  const net = document.getElementById("tokNet").value;
+  tokenInfo = null;
+  document.getElementById("addTokBtn").disabled = true;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) {
+    if (addr) setStatus("tokStatus", "That does not look like a valid contract address.", "err");
+    return;
+  }
+  setStatus("tokStatus", "Reading token details from the chain...");
+  try {
+    const [symHex, decHex] = await Promise.all([
+      rpcCall(net, addr, "0x95d89b41"),  // symbol()
+      rpcCall(net, addr, "0x313ce567")   // decimals()
+    ]);
+    const symbol = decodeString(symHex);
+    const decimals = parseInt(decHex, 16);
+    if (!symbol || isNaN(decimals)) throw new Error("contract did not return ERC-20 metadata");
+    tokenInfo = { address: addr, symbol, decimals, network: net };
+    document.getElementById("metaSym").textContent = symbol;
+    document.getElementById("metaDec").textContent = decimals + " decimals, " + NETWORKS[net].chainName;
+    document.getElementById("tokMeta").style.display = "flex";
+    document.getElementById("addTokBtn").disabled = false;
+    setStatus("tokStatus", "Token found. Add a logo URL, then add it to your wallet.", "ok");
+  } catch (e) {
+    setStatus("tokStatus", "Could not read token: " + e.message + ". Check the address and the selected network.", "err");
+  }
+}
+
+function previewLogo() {
+  const url = document.getElementById("tokLogo").value.trim();
+  const box = document.getElementById("logoBox");
+  if (!url) return;
+  if (!/^https:\/\//.test(url)) {
+    setStatus("tokStatus", "Logo URL must be https.", "err");
+    return;
+  }
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = "token logo";
+  img.onerror = () => setStatus("tokStatus", "The logo URL did not load as an image. Wallets will fall back to a placeholder.", "err");
+  box.replaceWith(img);
+  img.id = "logoBox";
+}
+
+async function addToken() {
+  if (!requireWallet("tokStatus") || !tokenInfo) return;
+  const image = document.getElementById("tokLogo").value.trim();
+  const net = NETWORKS[tokenInfo.network];
+  try {
+    // watchAsset registers the token on the wallet's ACTIVE network, so switch first
+    try {
+      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: net.chainId }] });
+    } catch (e) {
+      if (e.code === 4902) {
+        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [net] });
+      } else throw e;
+    }
+    const ok = await window.ethereum.request({
+      method: "wallet_watchAsset",
+      params: {
+        type: "ERC20",
+        options: {
+          address: tokenInfo.address,
+          symbol: tokenInfo.symbol.slice(0, 11),
+          decimals: tokenInfo.decimals,
+          image: image || undefined
+        }
+      }
+    });
+    if (ok) setStatus("tokStatus", tokenInfo.symbol + " added to your wallet" + (image ? " with its logo." : "."), "ok");
+    else setStatus("tokStatus", "The wallet declined the request.", "err");
+  } catch (e) {
+    if (e.code === 4001) setStatus("tokStatus", "Request cancelled in the wallet.", "err");
+    else setStatus("tokStatus", "Wallet error: " + (e.message || e), "err");
+  }
+}
+</script>
+</body>
+</html>
